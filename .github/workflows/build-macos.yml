@@ -36,7 +36,7 @@ jobs:
           host: mac
           target: desktop
           arch: clang_64
-          modules: qtwebengine qtwebchannel qtmultimedia
+          modules: qtwebengine qtwebchannel qtpositioning qtmultimedia
           cache: true
 
       - name: Configure
