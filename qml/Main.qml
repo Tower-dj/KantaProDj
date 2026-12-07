@@ -81,15 +81,31 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.fillHeight: true; spacing: 5
-                    TextField { Layout.fillWidth: true; placeholderText: "Search files..."; font.pixelSize: 10 }
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: "FILES"; color: root.muted; font.pixelSize: 9 }
-                        Item { Layout.fillWidth: true }
-                        Label { text: "LOAD A"; color: root.cyan; font.pixelSize: 9 }
-                        Label { text: "LOAD B"; color: root.lime; font.pixelSize: 9 }
+                        TextField { id: youtubeQuery; Layout.fillWidth: true; placeholderText: "Search YouTube..."; font.pixelSize: 10; onAccepted: youtubeSearch.search(text) }
+                        Button { text: youtubeSearch.searching ? "..." : "SEARCH"; enabled: !youtubeSearch.searching; onClicked: youtubeSearch.search(youtubeQuery.text) }
                     }
-                    Label { text: "Local library browser — choose a folder to index your media"; color: root.muted; font.pixelSize: 10 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        TextField { Layout.fillWidth: true; placeholderText: "YouTube Data API key"; text: youtubeSearch.apiKey; echoMode: TextInput.Password; font.pixelSize: 9; onEditingFinished: youtubeSearch.apiKey = text }
+                        Label { text: youtubeSearch.error; visible: youtubeSearch.error.length > 0; color: "#ff7777"; font.pixelSize: 8; Layout.maximumWidth: 240; elide: Text.ElideRight }
+                    }
+                    ListView {
+                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 2; model: youtubeSearch
+                        delegate: Rectangle {
+                            required property string videoId
+                            required property string title
+                            required property string channel
+                            width: ListView.view.width; height: 27; color: "#252a32"; radius: 2
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 5; spacing: 5
+                                Label { text: title + " — " + channel; color: "white"; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+                                Button { text: "A"; onClicked: deckSources.loadYouTube(0, videoId, title) }
+                                Button { text: "B"; onClicked: deckSources.loadYouTube(1, videoId, title) }
+                            }
+                        }
+                    }
                 }
             }
         }
