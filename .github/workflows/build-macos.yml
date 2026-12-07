@@ -1,0 +1,76 @@
+name: macOS builds
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }} on macOS 26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-26
+          - arch: x86_64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.0
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: qtwebengine qtmultimedia
+          cache: true
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 3
+
+      - name: Verify executable architecture
+        run: |
+          APP="build/KantaProDJ.app"
+          test -d "$APP"
+          file "$APP/Contents/MacOS/KantaProDJ"
+          lipo -archs "$APP/Contents/MacOS/KantaProDJ" | grep -q "${{ matrix.arch }}"
+
+      - name: Deploy Qt frameworks and QML imports
+        run: |
+          macdeployqt build/KantaProDJ.app -qmldir="$GITHUB_WORKSPACE/qml" -verbose=2
+
+      - name: Create distributable archives
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent build/KantaProDJ.app "dist/KantaProDJ-macOS-${{ matrix.arch }}.zip"
+          hdiutil create -volname "KantaProDJ" -srcfolder build/KantaProDJ.app -ov -format UDZO "dist/KantaProDJ-macOS-${{ matrix.arch }}.dmg"
+          shasum -a 256 dist/* > dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KantaProDJ-macOS-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
