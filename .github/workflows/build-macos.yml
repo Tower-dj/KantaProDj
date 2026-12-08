@@ -15,15 +15,15 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.arch }} on macOS 26
+    name: Build ${{ matrix.arch }} on macOS 15
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: arm64
-            runner: macos-26
+            runner: macos-15
           - arch: x86_64
-            runner: macos-26-intel
+            runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
