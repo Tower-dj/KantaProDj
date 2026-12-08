@@ -1,0 +1,77 @@
+name: macOS Apple Silicon build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Kept independent from the Intel workflow; do not cancel an in-progress ARM build.
+concurrency:
+  group: macos-arm64-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-arm64:
+    name: Build arm64 on Apple Silicon
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.0
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: qtwebengine qtwebchannel qtpositioning qtmultimedia
+          cache: true
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 3
+
+      - name: Verify executable architecture
+        run: |
+          APP="build/KantaProDJ.app"
+          test -d "$APP"
+          file "$APP/Contents/MacOS/KantaProDJ"
+          ARCHS="$(lipo -archs "$APP/Contents/MacOS/KantaProDJ")"
+          echo "Architectures found: $ARCHS"
+          test "$ARCHS" = "arm64"
+
+      - name: Deploy Qt frameworks and QML imports
+        run: |
+          macdeployqt build/KantaProDJ.app -qmldir="$GITHUB_WORKSPACE/qml" -verbose=2
+
+      - name: Verify bundled application
+        run: |
+          test -d "build/KantaProDJ.app/Contents/Frameworks"
+          codesign --verify --deep --strict --verbose=2 build/KantaProDJ.app || true
+
+      - name: Create distributable archives
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent build/KantaProDJ.app "dist/KantaProDJ-macOS-arm64.zip"
+          hdiutil create -volname "KantaProDJ Apple Silicon" -srcfolder build/KantaProDJ.app -ov -format UDZO "dist/KantaProDJ-macOS-arm64.dmg"
+          shasum -a 256 dist/* > dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KantaProDJ-macOS-arm64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
