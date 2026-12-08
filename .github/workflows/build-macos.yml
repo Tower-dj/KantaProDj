@@ -1,4 +1,4 @@
-name: macOS builds
+name: macOS Intel build
 
 on:
   push:
@@ -10,21 +10,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: macos-intel-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build ${{ matrix.arch }} on macOS 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
+  build-intel:
+    name: Build x86_64 on macOS 15 Intel
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,7 +35,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
 
       - name: Build
@@ -54,7 +46,7 @@ jobs:
           APP="build/KantaProDJ.app"
           test -d "$APP"
           file "$APP/Contents/MacOS/KantaProDJ"
-          lipo -archs "$APP/Contents/MacOS/KantaProDJ" | grep -q "${{ matrix.arch }}"
+          lipo -archs "$APP/Contents/MacOS/KantaProDJ" | grep -q "x86_64"
 
       - name: Deploy Qt frameworks and QML imports
         run: |
@@ -63,14 +55,14 @@ jobs:
       - name: Create distributable archives
         run: |
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build/KantaProDJ.app "dist/KantaProDJ-macOS-${{ matrix.arch }}.zip"
-          hdiutil create -volname "KantaProDJ" -srcfolder build/KantaProDJ.app -ov -format UDZO "dist/KantaProDJ-macOS-${{ matrix.arch }}.dmg"
+          ditto -c -k --sequesterRsrc --keepParent build/KantaProDJ.app "dist/KantaProDJ-macOS-x86_64.zip"
+          hdiutil create -volname "KantaProDJ Intel" -srcfolder build/KantaProDJ.app -ov -format UDZO "dist/KantaProDJ-macOS-x86_64.dmg"
           shasum -a 256 dist/* > dist/SHA256SUMS.txt
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: KantaProDJ-macOS-${{ matrix.arch }}
+          name: KantaProDJ-macOS-x86_64
           path: dist/*
           if-no-files-found: error
           retention-days: 30
