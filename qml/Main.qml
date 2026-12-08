@@ -3,9 +3,11 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import QtWebEngine
+import QtQuick.Dialogs
 
 ApplicationWindow {
     id: root
+    Component.onCompleted: audioEngine.initialize()
     width: 1680; height: 980; minimumWidth: 1360; minimumHeight: 820
     visible: true; title: "KantaProDJ"; color: "#111317"
     property color panel: "#1c2026"
@@ -40,14 +42,14 @@ ApplicationWindow {
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 6
-            TrackStrip { Layout.fillWidth: true; label: "A"; accent: root.cyan; title: deckSources.deckATitle; keyText: "Cm" }
-            TrackStrip { Layout.fillWidth: true; label: "B"; accent: root.lime; title: deckSources.deckBTitle; keyText: "Ab" }
+            TrackStrip { Layout.fillWidth: true; label: "A"; accent: root.cyan; title: audioEngine.deckATitle; keyText: "Cm" }
+            TrackStrip { Layout.fillWidth: true; label: "B"; accent: root.lime; title: audioEngine.deckBTitle; keyText: "Ab" }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 8
-            DeckSurface { Layout.fillWidth: true; Layout.fillHeight: true; deckIndex: 0; accent: root.cyan; title: deckSources.deckATitle; videoId: deckSources.deckAVideoId }
+            DeckSurface { Layout.fillWidth: true; Layout.fillHeight: true; deckIndex: 0; accent: root.cyan; title: audioEngine.deckATitle; videoId: deckSources.deckAVideoId }
             MixerSurface { Layout.preferredWidth: 180; Layout.fillHeight: true }
-            DeckSurface { Layout.fillWidth: true; Layout.fillHeight: true; deckIndex: 1; accent: root.lime; title: deckSources.deckBTitle; videoId: deckSources.deckBVideoId }
+            DeckSurface { Layout.fillWidth: true; Layout.fillHeight: true; deckIndex: 1; accent: root.lime; title: audioEngine.deckBTitle; videoId: deckSources.deckBVideoId }
             ColumnLayout {
                 Layout.preferredWidth: 190; Layout.fillHeight: true; spacing: 6
                 DockPanel { Layout.fillWidth: true; Layout.fillHeight: true; heading: "HOT CUES"; contentText: "CUE 1     CUE 2\nCUE 3     CUE 4" }
@@ -164,11 +166,29 @@ ApplicationWindow {
             }
             Label { text: "BPM  --.-       PITCH  +0.0%"; color: root.muted; font.pixelSize: 9 }
             RowLayout {
-                Button { text: "CUE"; Layout.fillWidth: true }
-                Button { text: "PLAY"; Layout.fillWidth: true; highlighted: true }
-                Button { text: "SYNC"; Layout.fillWidth: true }
+                Button { text: "LOAD FILE"; Layout.fillWidth: true; onClicked: fileDialog.open() }
+                Button {
+                    text: (deckIndex === 0 ? audioEngine.deckAPlaying : audioEngine.deckBPlaying) ? "PAUSE" : "PLAY"
+                    Layout.fillWidth: true; highlighted: true
+                    onClicked: audioEngine.playPause(deckIndex)
+                }
+                Button { text: "STOP"; Layout.fillWidth: true; onClicked: audioEngine.stop(deckIndex) }
             }
-            Slider { Layout.fillWidth: true; from: -8; to: 8; value: 0 }
+            Slider {
+                Layout.fillWidth: true
+                from: 0
+                to: Math.max(1, deckIndex === 0 ? audioEngine.deckADuration : audioEngine.deckBDuration)
+                value: deckIndex === 0 ? audioEngine.deckAPosition : audioEngine.deckBPosition
+                onMoved: audioEngine.setPosition(deckIndex, value)
+            }
+            Label { text: "LOCAL AUDIO • VIDEO YOUTUBE SEPARATO"; color: root.muted; font.pixelSize: 8 }
+            FileDialog {
+                id: fileDialog
+                title: deckIndex === 0 ? "Carica audio nel Deck A" : "Carica audio nel Deck B"
+                fileMode: FileDialog.OpenFile
+                nameFilters: ["File audio (*.mp3 *.wav *.aiff *.m4a *.aac *.flac *.ogg)", "Tutti i file (*)"]
+                onAccepted: audioEngine.loadTrack(deckIndex, selectedFile.toLocalFile())
+            }
         }
     }
 
@@ -187,8 +207,8 @@ ApplicationWindow {
             }
             Item { Layout.fillHeight: true }
             Label { text: "CROSSFADER"; color: root.muted; font.pixelSize: 9 }
-            Slider { Layout.fillWidth: true; value: 0.5 }
-            Button { text: "MASTER"; Layout.fillWidth: true }
+            Slider { Layout.fillWidth: true; value: 0.5; onMoved: audioEngine.setCrossfader(value); Component.onCompleted: audioEngine.setCrossfader(value) }
+            Button { text: "MASTER"; Layout.fillWidth: true; onClicked: audioEngine.setCrossfader(0.5) }
         }
     }
 
